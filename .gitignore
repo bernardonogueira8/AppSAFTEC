@@ -5,9 +5,16 @@ build/
 dist/
 wheels/
 *.egg-info
+.pytest_cache/
+.ruff_cache/
+requirements.txt
 
 # Virtual environments
-.venv
+.venv/
+
+# IDEs
+.idea/
+.vscode/
 
 # Projects
 downloads/
@@ -15,8 +22,7 @@ data/
 logs/
 *.pdf
 
-# Test outputs
+# Test outputs & packaging
 InnoSetup/Output/
-build/
 ms-playwright/
 *.exe
