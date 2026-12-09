@@ -1,5 +1,6 @@
 from core import ft
 
+
 class ScreenConfig:
     MOBILE = {
         "width": 390,
@@ -21,6 +22,6 @@ class ScreenConfig:
 
 
 class AppConfig:
-    APP_NAME = "{project_name}"
+    APP_NAME = "SAFTEC"
     DEFAULT_SCREEN = ScreenConfig.DESKTOP
     THEME_MODE = ft.ThemeMode.LIGHT

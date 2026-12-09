@@ -1,22 +1,12 @@
-from core import APP_NAME, Path, logging, sys, os
+import logging
+from logging.handlers import RotatingFileHandler
+
+from core.paths import APP_NAME, get_log_dir, is_packaged
 
 
 def is_frozen():
-    return getattr(sys, "frozen", False)
+    return is_packaged()
 
-
-def is_android():
-    return sys.platform == "android"
-
-
-def get_log_dir():
-    if is_android():
-        return Path(os.getcwd()) / "files" / "logs"
-    if is_frozen():
-        base = Path(os.getenv("LOCALAPPDATA", Path.home()))
-        return base / "logs"
-    # DESENVOLVIMENTO
-    return Path.cwd() / "logs"
 
 LOG_DIR = get_log_dir()
 LOG_DIR.mkdir(parents=True, exist_ok=True)
@@ -27,7 +17,12 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
     handlers=[
-        logging.FileHandler(LOG_FILE, encoding="utf-8"),
+        RotatingFileHandler(
+            LOG_FILE,
+            maxBytes=5 * 1024 * 1024,
+            backupCount=3,
+            encoding="utf-8",
+        ),
         logging.StreamHandler(),
     ],
 )

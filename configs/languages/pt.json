@@ -3,21 +3,19 @@
     "name": "SAFTEC"
   },
   "menu": {
-    "home": "Inicio",
+    "home": "Início",
     "help": "Ajuda",
     "update": "Atualizar",
     "exit": "Sair"
   },
   "home": {
-    "title": "Bem-vindo ao fleting"
+    "title": "Bem-vindo ao SAFTEC"
   },
   "sei": {
     "dma": "Automação: SEI para DMA",
-    "caj":"Automação: SEI para CAJ"
-
+    "caj": "Automação: SEI para CAJ"
   },
   "sigaf": {
-    "prefeitura": "SIGAF: Informações do Secretarias de saúde",
     "contrapartida": "SIGAF: Repasse de Contrapartida"
   },
   "simpas": {
@@ -25,10 +23,7 @@
     "estoque": "SIMPAS: Cruzamento de Estoque"
   },
   "outros": {
-    "esus_treina": "E-SUS Treinamento",
     "plan_ceaf": "Planilhas de Avaliação CEAF",
     "emailceaf": "Automação: Programação de E-mails CEAF"
-
   }
-  
 }

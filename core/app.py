@@ -1,7 +1,7 @@
+from core import ft
+from core.i18n import I18n
 from core.responsive import get_device_type
 from core.state import AppState
-from core.i18n import I18n
-from core import ft
 
 
 class FletingApp:
@@ -25,7 +25,7 @@ class FletingApp:
             menu_items.append(
                 ft.TextButton(
                     text=label,
-                    icon=ft.icons.CIRCLE,
+                    icon=ft.Icons.CIRCLE,
                     on_click=lambda e, r=f"/{route}": self.router.navigate(r),
                 )
             )

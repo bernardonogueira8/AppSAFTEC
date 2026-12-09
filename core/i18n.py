@@ -1,5 +1,6 @@
+from core import Path, json
 from core.state import AppState
-from core import json, Path
+
 
 class I18n:
     translations = {}

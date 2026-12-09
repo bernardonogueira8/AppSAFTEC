@@ -1,7 +1,7 @@
 # core/base_model.py
+
 from core.database import get_connection
 from core.orm import ForeignKey, HasMany
-from typing import Any
 
 
 class QuerySet:

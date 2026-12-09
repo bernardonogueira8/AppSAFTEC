@@ -29,7 +29,7 @@ class Router:
         try:
             view = routes[route](self.page, self)
             self.page.add(view)
-        except Exception as e:
+        except Exception:
             logger.exception("Error rendering view")
             self.page.add(ft.Text("Internal application error"))
 

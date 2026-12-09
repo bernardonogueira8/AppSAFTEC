@@ -1,11 +1,11 @@
+import runtime_imports  # noqa: F401 - garante inclusão das views no build Flet
 from configs.app_config import AppConfig
-from core.logger import get_logger
-from core.error_handler import GlobalErrorHandler
-from configs.routes import ROUTES
 from core import ft, threading
-import runtime_imports
+from core.error_handler import GlobalErrorHandler
+from core.logger import get_logger
 
 logger = get_logger("App")
+
 
 def _check_update_background(page: ft.Page, router):
     try:
@@ -18,7 +18,7 @@ def _check_update_background(page: ft.Page, router):
             dlg.open = False
             page.update()
             router.navigate("/update")
-            
+
         def on_dismiss(e):
             dlg.open = False
             page.update()
@@ -41,17 +41,17 @@ def _check_update_background(page: ft.Page, router):
     except Exception as e:
         logger.warning(f"Falha na verificação de update: {e}")
 
+
 def main(page: ft.Page):
     try:
         page.assets_dir = "assets"
+        page.title = AppConfig.APP_NAME
 
         if page.platform in (
             ft.PagePlatform.WINDOWS,
             ft.PagePlatform.LINUX,
             ft.PagePlatform.MACOS,
         ):
-            from core.app import FletingApp
-
             page.window.width = AppConfig.DEFAULT_SCREEN["width"]
             page.window.height = AppConfig.DEFAULT_SCREEN["height"]
 
@@ -60,7 +60,6 @@ def main(page: ft.Page):
         I18n.load("pt")
 
         from core.router import Router
-        from configs.routes import routes
 
         router = Router(page)
         router.navigate("/")
@@ -69,13 +68,13 @@ def main(page: ft.Page):
         threading.Thread(
             target=_check_update_background,
             args=(page, router),
-            daemon=True
+            daemon=True,
         ).start()
-        
+
         logger.info("Aplicação iniciada com sucesso")
 
     except Exception as e:
         GlobalErrorHandler.handle(page, e)
 
 
-ft.app(main)
+ft.run(main)

@@ -9,14 +9,13 @@
     "exit": "Exit"
   },
   "home": {
-    "title": "Welcome to fleting"
+    "title": "Welcome to SAFTEC"
   },
   "sei": {
     "dma": "Automation: SEI to DMA",
     "caj": "Automation: SEI to CAJ"
   },
   "sigaf": {
-    "prefeitura": "SIGAF: Health Department Information",
     "contrapartida": "SIGAF: Counterpart Funding"
   },
   "simpas": {
@@ -24,7 +23,7 @@
     "estoque": "SIMPAS: Stock Cross-Checking"
   },
   "outros": {
-    "esus_treina": "E-SUS Training",
-    "plan_ceaf": "CEAF Evaluation Spreadsheets"
+    "plan_ceaf": "CEAF Evaluation Spreadsheets",
+    "emailceaf": "Automation: CEAF Email Scheduling"
   }
 }

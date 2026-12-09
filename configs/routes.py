@@ -54,7 +54,7 @@ ROUTES = [
         "view": "views.pages.simpas_entradas_saidas_view.Simpas_entradas_saidasView",
         "label": "simpas.entradas_saidas",
         "icon": ft.Icons.CHEVRON_RIGHT,
-        "show_in_top": True,
+        "show_in_top": False,
         "show_in_bottom": False,
     },
     {

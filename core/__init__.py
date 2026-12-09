@@ -1,37 +1,70 @@
-import os
-import sys
-import json
-import httpx
 import asyncio
-import sqlite3
-import logging
-import tempfile
 import importlib
-import threading
+import json
+import logging
+import os
+import sqlite3
 import subprocess
-import flet as ft
-import numpy as np
-import pandas as pd
-from pathlib import Path
-from packaging import version
+import sys
+import tempfile
+import threading
 from datetime import datetime
+from pathlib import Path
+
+import flet as ft
+from packaging import version
+
+from core.paths import APP_NAME, configure_playwright_env
 from version import APP_VERSION
 
-APP_NAME = "SAFTEC"
+__all__ = [
+    "APP_NAME",
+    "APP_VERSION",
+    "Path",
+    "async_playwright",
+    "asyncio",
+    "configure_playwright_env",
+    "datetime",
+    "ft",
+    "httpx",
+    "importlib",
+    "json",
+    "logging",
+    "np",
+    "os",
+    "pd",
+    "sqlite3",
+    "subprocess",
+    "sync_playwright",
+    "sys",
+    "tempfile",
+    "threading",
+    "version",
+]
 
-# Verifica se está rodando via Python (.venv/desenvolvimento) ou via executável compilado
-if sys.executable.lower().endswith("python.exe") or sys.executable.lower().endswith("pythonw.exe"):
+# Mantém o ambiente do Playwright configurado sem impor o custo de import no startup
+configure_playwright_env()
 
-    install_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-else:
+_LAZY_MODULES = {
+    "httpx": ("httpx", None),
+    "np": ("numpy", None),
+    "pd": ("pandas", None),
+    "async_playwright": ("playwright.async_api", "async_playwright"),
+    "sync_playwright": ("playwright.sync_api", "sync_playwright"),
+}
 
-    install_dir = os.path.dirname(sys.executable)
 
-# Monta o caminho exato para a pasta ms-playwright
-playwright_path = os.path.join(install_dir, "ms-playwright")
-
-# Define a variável de ambiente ANTES de importar o Playwright
-os.environ["PLAYWRIGHT_BROWSERS_PATH"] = playwright_path
-
-from playwright.async_api import async_playwright
-from playwright.sync_api import sync_playwright
+def __getattr__(name: str):
+    """
+    Lazy loading de bibliotecas pesadas (pandas, numpy, httpx, playwright)
+    preservando 100% de compatibilidade com `from core import ...`.
+    """
+    if name in _LAZY_MODULES:
+        module_name, attr_name = _LAZY_MODULES[name]
+        if module_name.startswith("playwright"):
+            configure_playwright_env()
+        module = importlib.import_module(module_name)
+        value = getattr(module, attr_name) if attr_name else module
+        globals()[name] = value
+        return value
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
