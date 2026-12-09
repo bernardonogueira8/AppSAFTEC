@@ -1,60 +1,93 @@
-# 💊 Automações da SAFTEC
+# 💊 AppSAFTEC — Automações da SAFTEC
 
-Aplicação robusta para automação de tarefas e gestão de dados, construída com um micro framework MVC sob medida.
-![MVC](assets/Projeto_MVC.gif)
+Aplicação desktop Windows desenvolvida para a **SAFTEC/DASF (SESAB-BA)** para automação de fluxos operacionais em sistemas públicos e processamento de planilhas, construída em arquitetura **MVC** com **Flet**, **Fleting** e **Playwright**.
 
-## 📝 Descrição
+![Arquitetura MVC](assets/Projeto_MVC.gif)
 
-O **AppSAFTEC** é uma ferramenta desenvolvida para otimizar processos e aumentar a produtividade. Utilizando o poder do **Flet** para a interface, **Playwright** para automações web complexas e o ecossistema **Python**, o projeto segue o padrão de arquitetura **MVC (Model-View-Controller)** para garantir escalabilidade e fácil manutenção.
+---
 
-## 🚀 Tecnologias e Ferramentas
+## 🚀 Tecnologias
 
-- **Linguagem:** Python 3.14
-- **Interface:** [Flet](https://flet.dev/) (Flutter for Python)
-- **Automação Web:** [Playwright](https://playwright.dev/python/)
+- **Linguagem:** Python 3.14+
+- **Interface Desktop:** [Flet](https://flet.dev/) + micro-framework MVC [Fleting](https://github.com/fleting-py/fleting)
+- **Automação Web:** [Playwright](https://playwright.dev/python/) (Firefox empacotado em `ms-playwright/`)
+- **Planilhas e Dados:** Pandas, OpenPyXL e xlrd
 - **Gerenciador de Pacotes:** [uv](https://github.com/astral-sh/uv)
-- **Framework de Estrutura:** [fleting](https://github.com/fleting-py/fleting)
+- **Distribuição e Auto-Update:** Inno Setup 6 + GitHub Releases (`version.json`)
+- **Segurança Local:** Credenciais protegidas com Windows DPAPI no SQLite local
 
-## ⚙️ Funcionalidades
+---
 
-- **Arquitetura MVC:** Separação clara de responsabilidades (Interface, Lógica e Dados).
-- **Interface Moderna:** UI intuitiva e responsiva para desktop e web.
-- **Automação Avançada:** Execução de tarefas repetitivas via browser com Playwright.
-- **Gestão de Dados:** Integração para controle e monitoramento de ações.
+## 📦 Módulos
 
-## 🔧 Instalação e Configuração
+| Módulo | Rota | Descrição | Status |
+|---|---|---|---|
+| **SEI para DMA** | `/sei_dma` | Abertura de processo de CI, marcador `TI/DMA`, despacho (SEI 5.0 / CKEditor 5) e bloco de assinatura | Estável |
+| **SEI para CAJ** | `/sei_caj` | Inclusão e assinatura de *Informação para Processo* em lote via templates HTML (`assets/templates.json`) | Ativo |
+| **SIGAF Contrapartida** | `/sigaf_contrapartida` | Lançamento automatizado de repasses financeiros a partir de planilhas Excel | Ativo |
+| **Planilhas CEAF** | `/plan_ceaf` | Separação de planilhas de avaliação por `UNIDADE` com formatação e fórmulas OpenPyXL | Ativo |
+| **E-mails CEAF** | `/emailceaf` | Programação regular e complementar de envio de e-mails CEAF | Em desenvolvimento |
+| **SIMPAS** | `/simpas_*` | Módulos de entradas/saídas e cruzamento de estoque | Planejado |
+| **Auto-Update** | `/update` | Verificação em background e atualização silenciosa via GitHub Releases | Estável |
 
-Certifique-se de ter o `uv` instalado em sua máquina. Caso não tenha, instale via:
-`pip install uv`
+---
 
-1. **Clone o repositório:**
-   ```bash
-   git clone https://github.com/bernardonogueira8/AppSAFTEC.git
-   cd AppSAFTEC
-   ```
+## 🔧 Instalação e Execução Local
 
-2. **Inicialize o Banco de Dados:**
-   Prepare o ambiente e as tabelas necessárias:
-   ```bash
-   uv run fleting db init
-   uv run fleting db migrate
-   ```
+Pré-requisitos: **Python 3.14+** e **`uv`** (`pip install uv`).
 
-## 💻 Como Usar
+```powershell
+# 1. Clonar o repositório
+git clone https://github.com/bernardonogueira8/AppSAFTEC.git
+cd AppSAFTEC
 
-Para rodar a aplicação utilizando o gerenciador `uv` e o framework `fleting`, execute o comando abaixo:
+# 2. Sincronizar dependências (incluindo ferramentas dev)
+uv sync
 
-```bash
-uv run fleting run
+# 3. Instalar o Firefox local do Playwright
+$env:PLAYWRIGHT_BROWSERS_PATH = "$PWD\ms-playwright"
+uv run python -m playwright install firefox
+
+# 4. Inicializar e aplicar migrations do banco SQLite
+uv run python -c "import sys; sys.argv=['fleting', 'db', 'init']; from fleting.cli.cli import main; main()"
+uv run python -c "import sys; sys.argv=['fleting', 'db', 'migrate']; from fleting.cli.cli import main; main()"
+
+# 5. Executar a aplicação
+uv run python main.py
 ```
 
-## 📌 Observações
+---
 
-- **Personalização:** Sinta-se à vontade para adicionar novos módulos de automação na camada de Controller.
-- **Evolução:** O projeto é modular, permitindo a fácil integração de novas APIs e fontes de dados conforme a demanda da SAFTEC evolui.
+## 🧪 Qualidade e Testes
+
+```powershell
+# Executar suíte de testes unitários
+uv run python -m pytest -v
+
+# Verificar lint e organização de imports
+uv run python -m ruff check core models controllers views configs tests main.py runtime_imports.py version.py
+
+# Formatar código
+uv run python -m black .
+```
 
 ---
 
-**Desenvolvido por:** Bernardo Nogueira – SAFTEC/DASF
+## 📦 Build e Release (Windows)
+
+O fluxo completo de empacotamento (`flet build windows` + `Inno Setup 6` + `version.json` + publicação no GitHub) é centralizado em [`scripts/release.ps1`](scripts/release.ps1) e acessível pelos atalhos `.bat`:
+
+- `01_create-setup.bat` — build completo (Playwright + Flet Windows + Inno Setup + opção de publicar)
+- `02_bluid.bat` / `03_Compiler.bat` — recompila apenas o instalador Inno Setup
+- `04_publish.bat` — publica a release já compilada no GitHub
 
 ---
+
+## 📚 Documentação Adicional
+
+- [AGENTS.md](AGENTS.md) — guia operacional completo da arquitetura, checklist de módulos e regras técnicas.
+- [CHANGELOG.md](CHANGELOG.md) — histórico detalhado de todas as versões (`v1.0.0` até a versão atual).
+
+---
+
+**Desenvolvido por:** Bernardo Nogueira — SAFTEC/DASF (SESAB-BA)
