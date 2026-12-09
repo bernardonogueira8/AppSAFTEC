@@ -1,19 +1,26 @@
 [project]
 name = "SAFTEC"
-version = "1.0.0"
+version = "1.2.0"
 description = "Application for SAFTEC"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
-    "flet>=0.84.0",
+    "flet[desktop]>=0.84.0",
     "fleting==1.1.34",
-    "black>=26.3.1",
     "openpyxl>=3.1.5",
     "pandas>=3.0.1",
     "playwright>=1.58.0",
     "httpx>=0.28.1",
     "packaging>=26.1",
     "xlrd>=2.0.2",
+]
+
+[dependency-groups]
+dev = [
+    "black>=26.3.1",
+    "flet[cli]>=0.84.0",
+    "pytest>=8.3.0",
+    "ruff>=0.11.0",
 ]
 
 [tool.flet]
@@ -24,3 +31,17 @@ org = "SESAB.SAFTEC.DASF"
 copyright = "Copyright (C) 2026 Bernardo Nogueira"
 build_number = 1
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+target-version = "py314"
+exclude = ["build", "InnoSetup", "ms-playwright", ".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"runtime_imports.py" = ["F401"]
