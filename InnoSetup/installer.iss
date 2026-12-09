@@ -1,12 +1,12 @@
 [Setup]
 AppName=SAFTEC
-AppVersion=1.2.0
+AppVersion=1.3.0
 AppId={{4fd8628c-3d33-49ee-8505-a0889bbe77a4}}
 PrivilegesRequired=lowest
 DefaultDirName={localappdata}\SAFTEC
 UsedUserAreasWarning=no
 OutputDir=Output
-OutputBaseFilename=SAFTEC_Setup_1.2.0
+OutputBaseFilename=SAFTEC_Setup_1.3.0
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern

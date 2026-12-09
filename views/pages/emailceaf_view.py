@@ -1,4 +1,4 @@
-from controllers.emailceaf_controller import EmailceafController
+from controllers.emailceaf_controller import DispatchItem, EmailceafController
 from core import asyncio, ft, os
 from core.logger import get_logger
 from views.components.auth_step import AuthStep
@@ -27,9 +27,16 @@ class EmailceafView:
             "Aguardando seleção", size=13, color=ft.Colors.SECONDARY
         )
 
+        self._btn_preview = ft.OutlinedButton(
+            "Verificar arquivos (Prévia)",
+            icon=ft.Icons.PREVIEW,
+            on_click=self._on_preview,
+            disabled=True,
+        )
+
         self._btn_process = ft.Button(
-            "Iniciar processamento",
-            icon=ft.Icons.PLAY_ARROW_ROUNDED,
+            "Iniciar envio",
+            icon=ft.Icons.SEND_ROUNDED,
             on_click=self._on_start,
             disabled=True,
         )
@@ -42,6 +49,23 @@ class EmailceafView:
         )
         self._btn_voltar = ft.Button(
             content=ft.Text("Voltar"), on_click=self.voltar_passo
+        )
+
+        self._preview_summary = ft.Text("", size=13, weight=ft.FontWeight.W_600)
+        self._preview_list = ft.Column(spacing=4, scroll=ft.ScrollMode.AUTO, height=200)
+        self._preview_card = ft.Container(
+            content=ft.Column(
+                controls=[
+                    self._preview_summary,
+                    ft.Divider(height=8),
+                    self._preview_list,
+                ],
+                spacing=6,
+            ),
+            padding=12,
+            border_radius=10,
+            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            visible=False,
         )
 
         self._output_dir = ""
@@ -60,6 +84,7 @@ class EmailceafView:
                 path = result[0].path
                 self._path_field.value = path
                 self.controller.set_file_path(path)
+                self._preview_card.visible = False
                 self._check_ready_to_process()
                 self.page.update()
         except Exception as ex:
@@ -71,6 +96,7 @@ class EmailceafView:
             if result:
                 self.pasta1_field.value = result
                 self.controller.set_pasta1_path(result)
+                self._preview_card.visible = False
                 self._check_ready_to_process()
                 self.page.update()
         except Exception as ex:
@@ -82,29 +108,40 @@ class EmailceafView:
             if result:
                 self.pasta2_field.value = result
                 self.controller.set_pasta2_path(result)
+                self._preview_card.visible = False
                 self._check_ready_to_process()
                 self.page.update()
         except Exception as ex:
             logger.error(f"Erro ao selecionar pasta 2: {ex}")
 
+    def _on_text_change(self, e):
+        self.controller.set_email_subject(self.subject_input.value or "")
+        self.controller.set_email_body(self.body_input.value or "")
+        self._check_ready_to_process()
+        self.page.update()
+
     def _check_ready_to_process(self):
         has_planilha = bool(self._path_field.value)
         has_pasta1 = bool(self.pasta1_field.value)
         has_pasta2 = bool(self.pasta2_field.value)
+        has_subject = bool((self.subject_input.value or "").strip())
+        has_body = bool((self.body_input.value or "").strip())
         tipo = self.radio_tipo.value
 
         if tipo == "complementar":
-            is_ready = has_planilha and has_pasta1
+            files_ready = has_planilha and has_pasta1
         elif tipo == "regular":
-            is_ready = has_planilha and has_pasta1 and has_pasta2
+            files_ready = has_planilha and has_pasta1 and has_pasta2
         else:
-            is_ready = False
+            files_ready = False
 
-        self._btn_process.disabled = not is_ready
+        self._btn_preview.disabled = not files_ready
+        self._btn_process.disabled = not (files_ready and has_subject and has_body)
 
     def on_program_change(self, e):
         tipo = self.radio_tipo.value
         self.controller.set_tipo_programacao(tipo)
+        self._preview_card.visible = False
 
         if tipo == "complementar":
             self.row_pasta1.visible = True
@@ -130,6 +167,50 @@ class EmailceafView:
         else:
             self.page.update()
 
+    def _render_preview_items(self, items: list[DispatchItem]):
+        prontos = [item for item in items if item.pronto]
+        pulados = [item for item in items if not item.pronto]
+
+        self._preview_summary.value = (
+            f"Prévia: {len(prontos)}/{len(items)} unidades prontas para envio | "
+            f"{len(pulados)} puladas"
+        )
+        self._preview_list.controls.clear()
+
+        for item in items:
+            if item.pronto:
+                anexos_txt = " + ".join(p.name for p in item.anexos)
+                obs_txt = f" [{item.motivo}]" if item.motivo else ""
+                self._preview_list.controls.append(
+                    ft.Text(
+                        f"✓ {item.unidade}{obs_txt} ({len(item.emails)} dest.) — Anexos: {anexos_txt}",
+                        size=12,
+                        color=ft.Colors.GREEN_700,
+                    )
+                )
+            else:
+                self._preview_list.controls.append(
+                    ft.Text(
+                        f"⚠ {item.unidade} — Pulado: {item.motivo}",
+                        size=12,
+                        color=ft.Colors.ORANGE_700,
+                    )
+                )
+
+        self._preview_card.visible = True
+
+    def _on_preview(self, e):
+        try:
+            items = self.controller.preview_matches()
+            self._render_preview_items(items)
+            self._status_text.value = "Prévia gerada. Confira os arquivos antes de enviar."
+            self._status_text.color = ft.Colors.SECONDARY
+        except Exception as ex:
+            self._preview_card.visible = False
+            self._status_text.value = f"Erro na prévia: {ex}"
+            self._status_text.color = ft.Colors.ERROR
+        self.page.update()
+
     def render(self):
         for picker in (self.picker_planilha, self.picker_pasta1, self.picker_pasta2):
             if picker not in self.page.services:
@@ -153,15 +234,18 @@ class EmailceafView:
         self.radio_tipo = ft.RadioGroup(
             content=ft.Row(
                 [
-                    ft.Radio(value="regular", label="Programação Regular"),
-                    ft.Radio(value="complementar", label="Programação Complementar"),
+                    ft.Radio(value="regular", label="Programação Regular (até 2 anexos)"),
+                    ft.Radio(
+                        value="complementar",
+                        label="Programação Complementar (1 anexo)",
+                    ),
                 ]
             ),
             on_change=self.on_program_change,
         )
 
         self.pasta1_field = ft.TextField(
-            label="Selecionar Pasta das Planilhas da Unidade",
+            label="Pasta das Planilhas da Unidade (busca pelo começo do nome)",
             read_only=True,
             expand=True,
         )
@@ -174,7 +258,7 @@ class EmailceafView:
         )
 
         self.pasta2_field = ft.TextField(
-            label="Selecionar Pasta das Planilhas do BI",
+            label="Pasta das Planilhas do BI (busca pelo começo do nome)",
             read_only=True,
             expand=True,
         )
@@ -201,31 +285,68 @@ class EmailceafView:
             ]
         )
 
+        self.subject_input = ft.TextField(
+            label="Título (Assunto) do E-mail",
+            hint_text="Ex: Programação CEAF - {unidade}",
+            prefix_icon=ft.Icons.SUBJECT,
+            border_radius=10,
+            filled=True,
+            expand=True,
+            on_change=self._on_text_change,
+        )
+
+        self.body_input = ft.TextField(
+            label="Corpo do E-mail",
+            hint_text="Ex: Prezada equipe {unidade},\n\nSegue em anexo a programação CEAF...",
+            multiline=True,
+            min_lines=5,
+            max_lines=20,
+            border_radius=10,
+            filled=True,
+            expand=True,
+            on_change=self._on_text_change,
+        )
+
         self.automation_step = ft.Column(
             controls=[
                 ft.Text(
                     self.controller.get_title(), size=24, weight=ft.FontWeight.W_500
                 ),
-                ft.Divider(height=20, color="transparent"),
+                ft.Divider(height=10, color="transparent"),
                 ft.Text(
-                    "1. Selecione o tipo de programação:", weight=ft.FontWeight.W_500
+                    "1. Conteúdo do e-mail (use {unidade} para inserir o nome da unidade):",
+                    weight=ft.FontWeight.W_500,
                 ),
-                self.radio_tipo,
-                ft.Divider(height=10, color="transparent"),
-                self.row_pasta1,
-                self.row_pasta2,
-                ft.Divider(height=10, color="transparent"),
+                self.subject_input,
+                self.body_input,
+                ft.Divider(height=6, color="transparent"),
                 ft.Text(
                     "2. Selecione a planilha de controle:", weight=ft.FontWeight.W_500
                 ),
                 self.row_planilha,
-                ft.Divider(height=20, color="transparent"),
+                ft.Divider(height=6, color="transparent"),
+                ft.Text(
+                    "3. Selecione o tipo de programação:", weight=ft.FontWeight.W_500
+                ),
+                self.radio_tipo,
+                self.row_pasta1,
+                self.row_pasta2,
+                ft.Row(
+                    [
+                        self._btn_preview,
+                        self._btn_process,
+                        self._btn_open,
+                        self._btn_voltar,
+                    ],
+                    wrap=True,
+                ),
+                self._preview_card,
                 self._status_text,
                 self._progress,
-                ft.Row([self._btn_process, self._btn_open, self._btn_voltar]),
             ],
             visible=False,
             expand=True,
+            spacing=12,
             alignment=ft.MainAxisAlignment.START,
         )
 
@@ -241,11 +362,15 @@ class EmailceafView:
         self._loop = asyncio.get_event_loop()
         self._last_pct_shown[0] = -1
 
+        self.controller.set_email_subject(self.subject_input.value or "")
+        self.controller.set_email_body(self.body_input.value or "")
+
         self._btn_process.disabled = True
+        self._btn_preview.disabled = True
         self._btn_open.visible = False
         self._progress.value = 0
         self._progress.visible = True
-        self._status_text.value = "Iniciando processamento dos dados..."
+        self._status_text.value = "Iniciando envio de e-mails..."
         self._status_text.color = ft.Colors.SECONDARY
         self._refresh()
 
@@ -268,11 +393,11 @@ class EmailceafView:
         self._status_text.value = msg
         self._refresh()
 
-    def _on_done(self, output_dir: str):
+    def _on_done(self, output_dir: str, summary: str = ""):
         self._output_dir = output_dir
-        self._status_text.value = "Concluído com sucesso!"
+        self._status_text.value = summary or "Concluído com sucesso!"
         self._status_text.color = ft.Colors.GREEN
-        self._btn_process.disabled = False
+        self._check_ready_to_process()
         self._btn_open.visible = True
         self._progress.visible = False
         self._refresh()
@@ -280,7 +405,7 @@ class EmailceafView:
     def _on_error(self, msg: str):
         self._status_text.value = f"Erro: {msg}"
         self._status_text.color = ft.Colors.ERROR
-        self._btn_process.disabled = False
+        self._check_ready_to_process()
         self._progress.visible = False
         self._refresh()
 

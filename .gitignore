@@ -25,4 +25,5 @@ logs/
 # Test outputs & packaging
 InnoSetup/Output/
 ms-playwright/
+playwright_outlook_profile/
 *.exe
