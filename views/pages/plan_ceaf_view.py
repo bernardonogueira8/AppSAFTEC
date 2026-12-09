@@ -1,6 +1,9 @@
-from core import ft, os, asyncio
-from views.layouts.main_layout import MainLayout
 from controllers.plan_ceaf_controller import PlanCeafController
+from core import asyncio, ft, os
+from core.logger import get_logger
+from views.layouts.main_layout import MainLayout
+
+logger = get_logger("PlanCeafView")
 
 
 class Plan_ceafView:
@@ -8,7 +11,7 @@ class Plan_ceafView:
         self.page = page
         self.router = router
         self.controller = PlanCeafController()
-        
+
         # Conecta os callbacks do controller às nossas funções thread-safe
         self.controller.on_progress = self._on_progress
         self.controller.on_status   = self._on_status
@@ -66,12 +69,12 @@ class Plan_ceafView:
                 allow_multiple=False,
                 allowed_extensions=["xlsx", "xls"]
             )
-            
+
             if result:
                 path = result[0].path
                 self._path_field.value = path
                 self.controller.set_file_path(path)
-                
+
                 self._btn_process.disabled = False
                 self._btn_open.visible = False
                 self._progress.value = 0
@@ -80,7 +83,7 @@ class Plan_ceafView:
                 self._status_text.color = ft.Colors.SECONDARY
                 self.page.update()
         except Exception as ex:
-            print(f"Erro ao selecionar arquivo: {ex}")
+            logger.error(f"Erro ao selecionar arquivo: {ex}")
 
     def render(self):
         if self.file_picker not in self.page.services:
@@ -126,7 +129,7 @@ class Plan_ceafView:
             # impedindo que a janela do app congele
             await self._loop.run_in_executor(
                 None,
-                lambda: self.controller.start_processing()
+                self.controller.process,
             )
         except Exception as ex:
             self._on_error(str(ex))
@@ -151,6 +154,7 @@ class Plan_ceafView:
         self._status_text.color = ft.Colors.GREEN
         self._btn_process.disabled = False
         self._btn_open.visible = True
+        self._progress.visible = False
         self._refresh()
 
     def _on_error(self, msg: str):

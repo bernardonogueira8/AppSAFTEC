@@ -1,7 +1,6 @@
-from core import ft
-from core.state import AppState
-from core.i18n import I18n
 from configs.routes import ROUTES
+from core import ft
+from core.i18n import I18n
 
 
 class MainLayout(ft.Column):
@@ -18,12 +17,12 @@ class MainLayout(ft.Column):
         self.controls.append(self._top_bar())
         main_content_area = ft.Row(
             controls=[
-                self._sidebar(),  
-                ft.VerticalDivider(width=1), 
+                self._sidebar(),
+                ft.VerticalDivider(width=1),
                 ft.Container(
                     content=self.content,
                     expand=True,
-                    padding=20, 
+                    padding=20,
                 ),
             ],
             expand=True,
@@ -85,6 +84,7 @@ class MainLayout(ft.Column):
                     ),
                     padding=ft.Padding.symmetric(vertical=12, horizontal=15),
                     border_radius=8,
+                    bgcolor=ft.Colors.PRIMARY_CONTAINER if is_selected else None,
                     ink=True,
                     on_click=lambda e, path=r["path"]: self._handle_sidebar_change(
                         path
@@ -105,4 +105,3 @@ class MainLayout(ft.Column):
 
     def _handle_sidebar_change(self, route_path):
         self.router.navigate(route_path)
-        self.page.update()

@@ -1,6 +1,7 @@
-from core import ft
-from views.layouts.main_layout import MainLayout
 from controllers.sigaf_contrapartida_controller import SigafContrapartidaController
+from core import ft
+from views.components.auth_step import AuthStep
+from views.layouts.main_layout import MainLayout
 
 
 class Sigaf_contrapartidaView:
@@ -9,6 +10,7 @@ class Sigaf_contrapartidaView:
         self.router = router
         self.controller = SigafContrapartidaController(page=self.page)
         self.system_name = "SIGAF"
+        self.file = ft.FilePicker()
 
     async def pick_file_handler(self, e):
         files = await self.file.pick_files(
@@ -19,83 +21,30 @@ class Sigaf_contrapartidaView:
             self.caminho_arquivo_input.update()
 
     def render(self):
-        # Carregar credenciais
+        if self.file not in self.page.services:
+            self.page.services.append(self.file)
+
         credenciais_salvas = self.controller.load_saved_credentials(self.system_name)
         user_padrao = credenciais_salvas[0] if credenciais_salvas else ""
         pass_padrao = credenciais_salvas[1] if credenciais_salvas else ""
 
-        # Campos de Login
-        self.user_input = ft.TextField(
-            label=f"Usuário {self.system_name}",
-            value=user_padrao,
-            prefix_icon=ft.Icons.PERSON_OUTLINE,
-            border_radius=10,
-            expand=True,
-            filled=True,
+        self.login_step = AuthStep(
+            system_name=self.system_name,
+            on_continue=self.avancar_passo,
+            user_value=user_padrao,
+            pass_value=pass_padrao,
         )
-        self.pass_input = ft.TextField(
-            label=f"Senha {self.system_name}",
-            password=True,
-            can_reveal_password=True,
-            expand=True,
-            value=pass_padrao,
-            prefix_icon=ft.Icons.LOCK_OUTLINE,
-            border_radius=10,
-            filled=True,
-        )
+        self.user_input = self.login_step.user_input
+        self.pass_input = self.login_step.pass_input
 
-        # Passo 1: Interface de Login
-        self.login_step = ft.Column(
-            controls=[
-                ft.Icon(ft.Icons.ACCOUNT_CIRCLE, size=70, color=ft.Colors.BLUE_700),
-                ft.Text(
-                    f"Autenticação {self.system_name}",
-                    size=26,
-                    weight=ft.FontWeight.BOLD,
-                ),
-                ft.Text(
-                    "Verifique suas credenciais para acessar a automação.",
-                    color=ft.Colors.GREY_500,
-                ),
-                self.user_input,
-                self.pass_input,
-                ft.Button(
-                    content=ft.Row(
-                        controls=[
-                            ft.Text(
-                                "Acessar e Continuar",
-                                color=ft.Colors.WHITE,
-                                size=16,
-                                weight=ft.FontWeight.W_600,
-                            ),
-                            ft.Icon(ft.Icons.ARROW_FORWARD, color=ft.Colors.WHITE),
-                        ],
-                        alignment=ft.MainAxisAlignment.CENTER,
-                    ),
-                    style=ft.ButtonStyle(
-                        bgcolor=ft.Colors.BLUE_700,
-                        shape=ft.RoundedRectangleBorder(radius=10),
-                        padding=ft.Padding.all(20),
-                    ),
-                    on_click=self.avancar_passo,
-                ),
-            ],
-            visible=True,
-            expand=True,
-            alignment=ft.MainAxisAlignment.CENTER,
-            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-        )
-        # Campos da Automação
         self.number_cib_input = ft.TextField(
             label="Número da CIB/BA",
+            hint_text="Ex: 485/2025",
             expand=True,
             border_radius=10,
-            value="485/2025",  # Valor padrão para testes
             filled=True,
             prefix_icon=ft.Icons.NUMBERS,
         )
-        self.file = ft.FilePicker()
-        self.page.services.append(self.file)
 
         self.caminho_arquivo_input = ft.TextField(
             label="Caminho do Arquivo",
@@ -107,9 +56,8 @@ class Sigaf_contrapartidaView:
             icon=ft.Icons.UPLOAD_FILE,
             icon_color=ft.Colors.GREEN_500,
             tooltip="Escolher Arquivo",
-            on_click=self.pick_file_handler,  # self aqui é a View
+            on_click=self.pick_file_handler,
         )
-        # Passo 2: Interface de Automação
         self.arquivo_input = ft.Row(
             [self.caminho_arquivo_input, self.button_pick_file],
             alignment=ft.MainAxisAlignment.START,
@@ -130,7 +78,7 @@ class Sigaf_contrapartidaView:
                     alignment=ft.MainAxisAlignment.START,
                 ),
                 ft.Text(
-                    "Click no botão verde para selecionar o arquivo.",
+                    "Clique no botão verde para selecionar o arquivo.",
                     color=ft.Colors.GREY_500,
                 ),
                 self.number_cib_input,
@@ -182,7 +130,6 @@ class Sigaf_contrapartidaView:
             horizontal_alignment=ft.CrossAxisAlignment.START,
         )
 
-        # Estrutura principal
         content = ft.Column(
             controls=[self.login_step, self.automacao_step],
             scroll=ft.ScrollMode.AUTO,
@@ -191,7 +138,6 @@ class Sigaf_contrapartidaView:
 
         return MainLayout(page=self.page, content=content, router=self.router)
 
-    # --- Navegação ---
     def avancar_passo(self, e):
         sucesso = self.controller.save_credentials(
             self.user_input.value, self.pass_input.value, self.system_name

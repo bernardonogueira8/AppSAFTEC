@@ -1,5 +1,4 @@
-from core import ft, APP_VERSION
-
+from core import APP_VERSION, ft
 from views.layouts.main_layout import MainLayout
 
 

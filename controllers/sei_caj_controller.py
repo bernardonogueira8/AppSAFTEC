@@ -1,5 +1,10 @@
-from core import ft, threading, pd, sync_playwright, os, sys, json
+from core import json, pd, sync_playwright, threading
+from core.logger import get_logger
+from core.notifications import show_error_snack, show_snack
+from core.paths import get_asset_path
 from models.sei_caj_model import Sei_cajModel
+
+logger = get_logger("SeiCajController")
 
 
 class SeiCajController:
@@ -11,32 +16,19 @@ class SeiCajController:
         self.page = page
         self.model = model or Sei_cajModel(db_connection)
 
-    # --- NOVO MÉTODO: Carrega os templates do arquivo JSON ---
     def load_templates_from_json(self):
         try:
-            # 1. Detecta o diretório base de onde o app está rodando
-            if sys.executable.lower().endswith(("python.exe", "pythonw.exe")):
-                # MODO DESENVOLVIMENTO (uv run)
-                base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-                json_path = os.path.join(base_dir, "assets", "templates.json")
-            else:
-                # MODO PRODUÇÃO (Executável instalado)
-                base_dir = os.path.dirname(sys.executable)
-                # O Flet coloca os assets compilados dentro deste caminho estruturado do Flutter:
-                json_path = os.path.join(base_dir, "data", "flutter_assets", "assets", "templates.json")
-
-            # 2. Backup de segurança: Se não achar no caminho do Flutter, tenta na raiz do app instalado
-            if not os.path.exists(json_path):
-                json_path = os.path.join(base_dir, "assets", "templates.json")
-
-            # 3. Se mesmo assim não encontrar em lugar nenhum, avisa e retorna vazio
-            if not os.path.exists(json_path):
-                self._show_snack("Arquivo templates.json não encontrado nos diretórios do sistema!")
+            json_path = get_asset_path("templates.json")
+            if not json_path.exists():
+                self._show_snack(
+                    "Arquivo templates.json não encontrado nos diretórios do sistema!"
+                )
                 return {}
 
             with open(json_path, "r", encoding="utf-8") as f:
                 return json.load(f)
         except Exception as e:
+            logger.error(f"Erro ao carregar templates.json: {e}")
             self._show_snack(f"Erro ao carregar os templates: {e}")
             return {}
 
@@ -47,6 +39,7 @@ class SeiCajController:
         try:
             return self.model.buscar_credenciais(system_name)
         except Exception as e:
+            logger.error(f"Erro ao buscar credenciais: {e}")
             self._show_snack(f"Erro ao buscar: {e}")
             return None
 
@@ -60,16 +53,13 @@ class SeiCajController:
             self._show_snack(f"Credenciais do {system_name} salvas!")
             return True
         except Exception as e:
+            logger.error(f"Erro ao salvar credenciais: {e}")
             self._show_snack(f"Erro ao salvar: {e}")
             return False
 
     def _show_snack(self, message):
-        """Método auxiliar para exibir alertas rápidos na tela"""
-        snack = ft.SnackBar(content=ft.Text(message), open=True)
-        self.page.overlay.append(snack)
-        self.page.update()
+        show_snack(self.page, message)
 
-    # --- MODIFICADO: Agora recebe o parâmetro 'template_content' ---
     def start_automation(self, numero_sei_input, caminho_arquivo_input, template_content):
         credentials = self.load_saved_credentials("SEI")
 
@@ -94,16 +84,16 @@ class SeiCajController:
                 credentials[1],
                 numero_sei_input,
                 caminho_arquivo_input,
-                template_content, # <--- Passando o HTML dinâmico para a thread
+                template_content,
             ),
+            daemon=True,
         )
         automacao_thread.start()
 
-    # --- MODIFICADO: Adicionado 'template_content' nos argumentos ---
-    def _run_playwright_script(self, username, password, numero_sei, caminho_arquivo, template_content):
-        """
-        Executa a rotina de automação no sistema SEI.
-        """
+    def _run_playwright_script(
+        self, username, password, numero_sei, caminho_arquivo, template_content
+    ):
+        """Executa a rotina de automação no sistema SEI (CAJ)."""
         self._show_snack(f"Iniciando automação no SEI para o usuário: {username}")
         try:
             with sync_playwright() as p:
@@ -111,21 +101,31 @@ class SeiCajController:
                 page = browser.new_page()
                 self._show_snack("Navegador aberto. Acessando a página de login...")
 
-                # Encaminha o conteúdo dinâmico para a função de navegação do browser
-                self.open_browser(page, username, password, numero_sei, caminho_arquivo, template_content)
+                self.open_browser(
+                    page,
+                    username,
+                    password,
+                    numero_sei,
+                    caminho_arquivo,
+                    template_content,
+                )
                 browser.close()
+                self._show_snack("Automação SEI CAJ concluída com sucesso!")
 
         except Exception as e:
-            self._show_snack(f"Erro: {e}")
-            raise e
+            logger.error(f"Erro na automação SEI CAJ: {e}")
+            show_error_snack(self.page, f"Erro na automação SEI CAJ: {e}")
 
-    # --- MODIFICADO: Adicionado 'template_content' e removido a string estática ---
-    def open_browser(self, page, username, password, numero_sei, caminho_arquivo, template_content):
-        df = (
-            pd.read_excel(caminho_arquivo)
-            if caminho_arquivo
-            else pd.DataFrame({"SEI": [numero_sei]})
-        )
+    def open_browser(
+        self, page, username, password, numero_sei, caminho_arquivo, template_content
+    ):
+        if caminho_arquivo:
+            df = pd.read_excel(caminho_arquivo)
+            if "SEI" not in df.columns:
+                raise ValueError("A planilha selecionada não possui a coluna 'SEI'.")
+        else:
+            df = pd.DataFrame({"SEI": [numero_sei]})
+
         self._show_snack("Acessando o SEI...")
         page.goto("https://seibahia.ba.gov.br")
         page.get_by_role("textbox", name="Usuário").fill(username)
@@ -133,14 +133,14 @@ class SeiCajController:
         page.locator("#selOrgao").select_option("23")
         page.get_by_role("button", name="ACESSAR").click()
 
-        for df, row in df.iterrows():
-            sei = row["SEI"]
+        for _, row in df.iterrows():
+            sei = str(row["SEI"]).strip()
             self._show_snack(f"Pesquisando o processo SEI: {sei}...")
             page.wait_for_timeout(2000)
             page.get_by_role("textbox", name="Pesquisar...").click()
             page.get_by_role("textbox", name="Pesquisar...").fill(sei)
             page.get_by_role("img", name="Pesquisa Rápida").click()
-            
+
             modal_frame = page.frame_locator('iframe[name="modal-frame"]')
             senha_input = modal_frame.get_by_role("textbox", name="Senha:")
 
@@ -152,7 +152,7 @@ class SeiCajController:
                 page.frame_locator('iframe[name="ifrVisualizacao"]').get_by_role(
                     "link", name="Reabrir Processo"
                 ).click(timeout=1500)
-            except:
+            except Exception:
                 pass
 
             page.locator('iframe[name="ifrVisualizacao"]').content_frame.get_by_role(
@@ -169,8 +169,7 @@ class SeiCajController:
                     "#divInfraBarraComandosSuperior"
                 ).get_by_role("button", name="Salvar").click()
             page1 = page1_info.value
-            
-            # --- AGORA DINÂMICO: Recebe o conteúdo que veio da View ---
+
             content = template_content
 
             page1.locator('iframe[title="Corpo do Texto"]').content_frame.get_by_text(
@@ -179,13 +178,13 @@ class SeiCajController:
             page1.get_by_role("button", name="Código-Fonte").click()
             campo = page1.get_by_role("textbox", name="Corpo do Texto")
             valor_atual = campo.input_value()
-            parte_remover = '<p class="Texto_Justificado_Arial_12_Espaçamento_Simples">[Insira aqui&nbsp;o conte&uacute;do do documento]</p>'
-            valor_limpo = valor_atual.replace(parte_remover, "")
-            parte_remover = "\n\n<p>&nbsp;</p>"
-            valor_limpo = valor_limpo.replace(parte_remover, "")
-            parte_remover = '<p style="font-size:12pt;">&nbsp;</p>'
-            valor_limpo = valor_limpo.replace(parte_remover, "")
-            valor_final = valor_limpo + content
+            for parte_remover in (
+                '<p class="Texto_Justificado_Arial_12_Espaçamento_Simples">[Insira aqui&nbsp;o conte&uacute;do do documento]</p>',
+                "\n\n<p>&nbsp;</p>",
+                '<p style="font-size:12pt;">&nbsp;</p>',
+            ):
+                valor_atual = valor_atual.replace(parte_remover, "")
+            valor_final = valor_atual + content
             campo.evaluate(
                 "(el, val) => { el.value = val; el.dispatchEvent(new Event('input', {bubbles: true})); el.dispatchEvent(new Event('change', {bubbles: true})); }",
                 valor_final,
@@ -219,5 +218,7 @@ class SeiCajController:
             opcao_link.wait_for(state="visible", timeout=5000)
             opcao_link.click()
             page.wait_for_timeout(2000)
-            page.locator("iframe[name=\"ifrVisualizacao\"]").content_frame.get_by_role("button", name="Enviar").click()
-            page.wait_for_timeout(15000)
+            page.locator('iframe[name="ifrVisualizacao"]').content_frame.get_by_role(
+                "button", name="Enviar"
+            ).click()
+            page.wait_for_timeout(5000)

@@ -1,6 +1,8 @@
-from core import ft, threading, pd
-import time # Apenas para simular o tempo de processamento
+import time  # Apenas para simular o tempo de processamento
+
+from core.notifications import show_snack
 from models.emailceaf_model import EmailceafModel
+
 
 class EmailceafController:
     """
@@ -25,7 +27,7 @@ class EmailceafController:
 
     def get_title(self):
         return "Automação: Programação Regular e Complementar de E-mails CEAF"
-    
+
     def load_saved_credentials(self, system_name):
         try:
             return self.model.buscar_credenciais(system_name)
@@ -48,9 +50,7 @@ class EmailceafController:
 
     def _show_snack(self, message):
         """Método auxiliar para exibir alertas rápidos na tela"""
-        snack = ft.SnackBar(content=ft.Text(message), open=True)
-        self.page.overlay.append(snack)
-        self.page.update()
+        show_snack(self.page, message)
 
     # --- Setters para receber os dados da View ---
     def set_file_path(self, path):
@@ -68,7 +68,7 @@ class EmailceafController:
     # --- Lógica Principal de Processamento ---
     def start_processing(self):
         """
-        Executa a automação pesada. 
+        Executa a automação pesada.
         Como é chamada pelo run_in_executor na View, não vai travar a interface.
         """
         try:
@@ -83,34 +83,34 @@ class EmailceafController:
             # 2. Início do Processo
             self.on_status("Iniciando leitura da planilha controle...")
             self.on_progress(0.1)
-            
+
             # EXEMPLO: Aqui você leria o Excel usando o pandas
             # df_controle = pd.read_excel(self._file_path)
             time.sleep(1) # Simulação de tempo
-            
+
             # 3. Leitura da Pasta 1
             self.on_status(f"Processando arquivos da pasta 1 ({self._tipo_programacao})...")
             self.on_progress(0.3)
             time.sleep(1) # Simulação de tempo
-            
+
             # 4. Leitura da Pasta 2 (Se aplicável)
             if self._tipo_programacao == "regular":
                 self.on_status("Processando arquivos da pasta 2...")
                 self.on_progress(0.4)
                 time.sleep(1) # Simulação de tempo
-            
+
             # 5. Loop de Envio de E-mails
             self.on_status("Iniciando disparos de e-mail...")
             total_emails = 5 # Simulação: df_controle.shape[0]
-            
+
             for i in range(total_emails):
                 # AQUI ENTRA A LÓGICA DO SEU MODEL PARA ENVIAR O EMAIL
-                time.sleep(0.5) 
-                
+                time.sleep(0.5)
+
                 # Cálculo de progresso de 40% a 95%
                 base_pct = 0.4
                 pct = base_pct + ((i + 1) / total_emails) * 0.55
-                
+
                 self.on_progress(pct)
                 self.on_status(f"Enviando e-mail {i+1} de {total_emails}...")
 
@@ -118,8 +118,8 @@ class EmailceafController:
             self.on_status("Gerando relatórios e finalizando...")
             self.on_progress(1.0)
             time.sleep(0.5)
-            
-            # Aciona o término na View informando a pasta que o usuário poderá abrir 
+
+            # Aciona o término na View informando a pasta que o usuário poderá abrir
             # (Pode ser a pasta 1 ou uma pasta de logs específica que você criar)
             self.on_done(self._pasta1_path)
 

@@ -1,6 +1,6 @@
+from controllers.simpas_estoque_controller import SimpasEstoqueController
 from core import ft
 from views.layouts.main_layout import MainLayout
-from controllers.simpas_estoque_controller import SimpasEstoqueController
 
 
 class Simpas_estoqueView:

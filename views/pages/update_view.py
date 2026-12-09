@@ -1,8 +1,8 @@
-from core import ft, asyncio
-from views.layouts.main_layout import MainLayout
 from controllers.update_controller import UpdateController
-
+from core import asyncio, ft
 from core.logger import get_logger
+from views.layouts.main_layout import MainLayout
+
 logger = get_logger("App")
 
 class UpdateView:
@@ -15,7 +15,7 @@ class UpdateView:
         self.btn_update = ft.TextButton(
             "Verificar atualização", on_click=self._on_check_click
         )
-    
+
     def _refresh(self):
         """Chama page.update() de forma segura de qualquer thread."""
         try:
@@ -61,7 +61,7 @@ class UpdateView:
         self.status_text.value = "Verificando versão..."
         self.status_text.visible = True
         self._refresh()
-        
+
         loop = asyncio.get_event_loop()
         remote = await loop.run_in_executor(None, self.controller.get_remote_version)
 

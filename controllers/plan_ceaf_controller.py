@@ -1,12 +1,23 @@
-from models.plan_ceaf_model import Plan_ceafModel
-from core import os, threading, pd, datetime
-from openpyxl import load_workbook
-from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
-from openpyxl.utils import get_column_letter
-from core.logger import get_logger
+import re
 from typing import Callable
 
+from openpyxl import load_workbook
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
+
+from core import datetime, os, pd, threading
+from core.logger import get_logger
+from models.plan_ceaf_model import Plan_ceafModel
+
 logger = get_logger("CeafController")
+
+_INVALID_FILENAME_CHARS = re.compile(r'[<>:"/\\|?*]+')
+
+
+def sanitize_filename(name: str) -> str:
+    cleaned = _INVALID_FILENAME_CHARS.sub("_", str(name).strip())
+    return cleaned or "SEM_NOME"
+
 
 class PlanCeafController:
     """
@@ -18,9 +29,9 @@ class PlanCeafController:
         self.file_path: str = ""
         self.is_processing: bool = False
         self.on_progress: Callable | None = None
-        self.on_status:   Callable | None = None
-        self.on_done:     Callable | None = None
-        self.on_error:    Callable | None = None
+        self.on_status: Callable | None = None
+        self.on_done: Callable | None = None
+        self.on_error: Callable | None = None
 
     def get_title(self):
         return "Planilhas de Avaliação CEAF"
@@ -29,6 +40,17 @@ class PlanCeafController:
         self.file_path = path
 
     def start_processing(self):
+        """Inicia o processamento em uma thread dedicada (para chamadas síncronas)."""
+        if not self.file_path:
+            if self.on_error:
+                self.on_error("Nenhum arquivo selecionado.")
+            return
+        if self.is_processing:
+            return
+        threading.Thread(target=self.process, daemon=True).start()
+
+    def process(self):
+        """Executa o processamento de forma síncrona (ideal para run_in_executor ou testes)."""
         if not self.file_path:
             if self.on_error:
                 self.on_error("Nenhum arquivo selecionado.")
@@ -36,7 +58,7 @@ class PlanCeafController:
         if self.is_processing:
             return
         self.is_processing = True
-        threading.Thread(target=self._process, daemon=True).start()
+        self._process()
 
     def _notify_status(self, msg: str):
         logger.info(msg)
@@ -51,38 +73,48 @@ class PlanCeafController:
         file_path = self.file_path
         try:
             self._notify_status("Analisando dados...")
-            file_name  = os.path.splitext(os.path.basename(file_path))[0]
+            file_name = os.path.splitext(os.path.basename(file_path))[0]
             output_dir = os.path.join(os.path.dirname(file_path), file_name)
             os.makedirs(output_dir, exist_ok=True)
 
-            xls     = pd.ExcelFile(file_path)
-            sheets  = xls.sheet_names
+            xls = pd.ExcelFile(file_path)
+            sheets = xls.sheet_names
             unidades = set()
-            headers  = {}
+            headers = {}
 
             for sheet in sheets:
                 df = pd.read_excel(xls, sheet_name=sheet, header=None)
+                if len(df) < 2:
+                    continue
                 headers[sheet] = df.iloc[0].tolist()
                 df.columns = df.iloc[1]
                 df = df[2:].reset_index(drop=True)
                 if "UNIDADE" in df.columns:
                     unidades.update(df["UNIDADE"].dropna().unique())
 
-            lista_unidades = list(unidades)
+            lista_unidades = sorted(unidades, key=lambda u: str(u))
             total = len(lista_unidades)
+
+            if total == 0:
+                raise ValueError(
+                    "Nenhuma unidade encontrada na coluna 'UNIDADE' das abas da planilha."
+                )
 
             for i, unidade in enumerate(lista_unidades):
                 self._notify_progress((i + 1) / total)
-                self._notify_status(f"Processando: {unidade} ({i+1}/{total})")
+                self._notify_status(f"Processando: {unidade} ({i + 1}/{total})")
 
-                output_file = os.path.join(output_dir, f"{unidade}.xlsx")
+                safe_name = sanitize_filename(unidade)
+                output_file = os.path.join(output_dir, f"{safe_name}.xlsx")
                 with pd.ExcelWriter(output_file, engine="openpyxl") as writer:
                     for sheet in sheets:
+                        if sheet not in headers:
+                            continue
                         df = pd.read_excel(xls, sheet_name=sheet, header=1)
                         if "UNIDADE" in df.columns:
                             df_filtered = df[df["UNIDADE"] == unidade]
                             if not df_filtered.empty:
-                                header_df    = pd.DataFrame(
+                                header_df = pd.DataFrame(
                                     [df_filtered.columns.tolist()],
                                     columns=df_filtered.columns,
                                 )
@@ -95,8 +127,10 @@ class PlanCeafController:
                                     ignore_index=True,
                                 )
                                 df_final.to_excel(
-                                    writer, sheet_name=sheet,
-                                    index=False, header=False,
+                                    writer,
+                                    sheet_name=sheet,
+                                    index=False,
+                                    header=False,
                                 )
 
                 wb = load_workbook(output_file)
@@ -120,27 +154,29 @@ class PlanCeafController:
     @staticmethod
     def _apply_styles(ws):
         AZUL_BEBE = "83caff"
-        VERMELHO  = "FF0000"
-        CINZA     = "dddddd"
-        AMARELO   = "FFFF00"
-        PRETO     = "000000"
+        VERMELHO = "FF0000"
+        CINZA = "dddddd"
+        AMARELO = "FFFF00"
+        PRETO = "000000"
 
-        thin   = Border(
-            left=Side(style="thin"), right=Side(style="thin"),
-            top=Side(style="thin"),  bottom=Side(style="thin"),
+        thin = Border(
+            left=Side(style="thin"),
+            right=Side(style="thin"),
+            top=Side(style="thin"),
+            bottom=Side(style="thin"),
         )
         center = Alignment(horizontal="center", vertical="center", wrap_text=True)
-        bold   = Font(bold=True, color=PRETO)
+        bold = Font(bold=True, color=PRETO)
         header = Font(bold=True, color=PRETO, size=12)
 
-        orig_max_row   = ws.max_row
-        max_col        = ws.max_column
+        orig_max_row = ws.max_row
+        max_col = ws.max_column
         antepenult_col = max_col - 1
-        footer_row     = orig_max_row + 1
+        footer_row = orig_max_row + 1
 
         ws.row_dimensions[1].height = 85
         ws.column_dimensions["A"].width = 5
-        if "A1:E1" not in ws.merged_cells:
+        if max_col >= 5 and "A1:E1" not in ws.merged_cells:
             ws.merge_cells("A1:E1")
         if max_col >= 6:
             rng = f"F1:{get_column_letter(max_col)}1"
@@ -148,16 +184,18 @@ class PlanCeafController:
                 ws.merge_cells(rng)
 
         ws.cell(row=footer_row, column=2).value = "QUANTIDADE A SER LIBERADA POR MÊS"
-        ws.cell(row=footer_row, column=6).value = f"=SUBTOTAL(9;F3:F{orig_max_row})"
+        # Padrão OOXML exige vírgula como separador de argumentos em fórmulas Excel
+        if max_col >= 6:
+            ws.cell(row=footer_row, column=6).value = f"=SUBTOTAL(9,F3:F{orig_max_row})"
         ws.cell(row=footer_row, column=max_col).value = (
-            f"=SUBTOTAL(9;{get_column_letter(max_col)}3"
+            f"=SUBTOTAL(9,{get_column_letter(max_col)}3"
             f":{get_column_letter(max_col)}{orig_max_row})"
         )
 
         for r in range(1, footer_row + 1):
             for c in range(1, max_col + 1):
                 cell = ws.cell(row=r, column=c)
-                cell.border    = thin
+                cell.border = thin
                 cell.alignment = center
                 if isinstance(cell.value, datetime):
                     cell.number_format = "DD/MM/YYYY"
@@ -169,9 +207,11 @@ class PlanCeafController:
                         fill_type="solid",
                     )
                 elif r == 2:
-                    cell.font  = bold
-                    color = AZUL_BEBE if c == max_col else (CINZA if c <= 5 else VERMELHO)
-                    cell.fill  = PatternFill(start_color=color, fill_type="solid")
+                    cell.font = bold
+                    color = (
+                        AZUL_BEBE if c == max_col else (CINZA if c <= 5 else VERMELHO)
+                    )
+                    cell.fill = PatternFill(start_color=color, fill_type="solid")
                 elif r == footer_row:
                     cell.font = bold
                     if c in [2, 6, max_col]:

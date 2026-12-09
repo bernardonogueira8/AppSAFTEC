@@ -1,6 +1,7 @@
-from core import ft
-from views.layouts.main_layout import MainLayout
 from controllers.sei_caj_controller import SeiCajController
+from core import ft
+from views.components.auth_step import AuthStep
+from views.layouts.main_layout import MainLayout
 
 
 class Sei_cajView:
@@ -9,8 +10,8 @@ class Sei_cajView:
         self.router = router
         self.controller = SeiCajController(page=self.page)
         self.system_name = "SEI"
-        # Propriedade para armazenar o dicionário lido do JSON
-        self.templates = {} 
+        self.templates = {}
+        self.file = ft.FilePicker()
 
     async def pick_file_handler(self, e):
         files = await self.file.pick_files(
@@ -21,75 +22,33 @@ class Sei_cajView:
             self.caminho_arquivo_input.update()
 
     def render(self):
+        if self.file not in self.page.services:
+            self.page.services.append(self.file)
+
         credenciais_salvas = self.controller.load_saved_credentials(self.system_name)
         user_padrao = credenciais_salvas[0] if credenciais_salvas else ""
         pass_padrao = credenciais_salvas[1] if credenciais_salvas else ""
 
-        # --- CARREGAR TEMPLATES DINAMICAMENTE ---
         self.templates = self.controller.load_templates_from_json()
 
-        # Criar componente Dropdown baseado nas chaves do dicionário JSON
-        # Criar componente Dropdown baseado nas chaves do dicionário JSON
         self.template_dropdown = ft.Dropdown(
             label="Modelo de Documento (JSON)",
             border_radius=10,
             filled=True,
             expand=True,
             options=[ft.dropdown.Option(nome) for nome in self.templates.keys()],
-            # Seleciona a primeira opção por padrão se houver chaves no arquivo JSON
-            value=list(self.templates.keys())[0] if self.templates else None, 
+            value=list(self.templates.keys())[0] if self.templates else None,
         )
 
-        # Campos de Login
-        self.user_input = ft.TextField(
-            label=f"Usuário {self.system_name}",
-            value=user_padrao,
-            prefix_icon=ft.Icons.PERSON_OUTLINE,
-            border_radius=10,
-            expand=True,
-            filled=True,
+        self.login_step = AuthStep(
+            system_name=self.system_name,
+            on_continue=self.avancar_passo,
+            user_value=user_padrao,
+            pass_value=pass_padrao,
         )
-        self.pass_input = ft.TextField(
-            label=f"Senha {self.system_name}",
-            password=True,
-            can_reveal_password=True,
-            expand=True,
-            value=pass_padrao,
-            prefix_icon=ft.Icons.LOCK_OUTLINE,
-            border_radius=10,
-            filled=True,
-        )
-        
-        self.login_step = ft.Column(
-            controls=[
-                ft.Icon(ft.Icons.ACCOUNT_CIRCLE, size=70, color=ft.Colors.BLUE_700),
-                ft.Text(f"Autenticação {self.system_name}", size=26, weight=ft.FontWeight.BOLD),
-                ft.Text("Verifique suas credenciais para acessar a automação.", color=ft.Colors.GREY_500),
-                self.user_input,
-                self.pass_input,
-                ft.Button(
-                    content=ft.Row(
-                        controls=[
-                            ft.Text("Acessar e Continuar", color=ft.Colors.WHITE, size=16, weight=ft.FontWeight.W_600),
-                            ft.Icon(ft.Icons.ARROW_FORWARD, color=ft.Colors.WHITE),
-                        ],
-                        alignment=ft.MainAxisAlignment.CENTER,
-                    ),
-                    style=ft.ButtonStyle(
-                        bgcolor=ft.Colors.BLUE_700,
-                        shape=ft.RoundedRectangleBorder(radius=10),
-                        padding=ft.Padding.all(20),
-                    ),
-                    on_click=self.avancar_passo,
-                ),
-            ],
-            visible=True,
-            expand=True,
-            alignment=ft.MainAxisAlignment.CENTER,
-            horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-        )
+        self.user_input = self.login_step.user_input
+        self.pass_input = self.login_step.pass_input
 
-        # Campos da Automação
         self.numero_sei_input = ft.TextField(
             label="Número SEI",
             border_radius=10,
@@ -97,9 +56,6 @@ class Sei_cajView:
             expand=True,
             prefix_icon=ft.Icons.NUMBERS,
         )
-
-        self.file = ft.FilePicker()
-        self.page.services.append(self.file)
 
         self.caminho_arquivo_input = ft.TextField(
             label="Caminho do Arquivo",
@@ -125,24 +81,34 @@ class Sei_cajView:
             controls=[
                 ft.Row(
                     controls=[
-                        ft.Icon(ft.Icons.ROCKET_LAUNCH, size=30, color=ft.Colors.ORANGE_500),
-                        ft.Text("Dados da Automação", size=26, weight=ft.FontWeight.BOLD),
+                        ft.Icon(
+                            ft.Icons.ROCKET_LAUNCH, size=30, color=ft.Colors.ORANGE_500
+                        ),
+                        ft.Text(
+                            "Dados da Automação", size=26, weight=ft.FontWeight.BOLD
+                        ),
                     ],
                     alignment=ft.MainAxisAlignment.START,
                 ),
                 ft.Text(
-                    "Caso queria automatizar um processo preencha apenas número SEI, caso queira automatizar mais de um processo SEi, anexe o arquivo. Click no botão verde para selecionar o arquivo.",
+                    "Caso queira automatizar um processo, preencha apenas o número SEI. Para automatizar mais de um processo SEI, anexe o arquivo clicando no botão verde.",
                     color=ft.Colors.GREY_500,
                 ),
-                # --- NOVO: Adicionado o dropdown à visualização da tela ---
-                self.template_dropdown, 
+                self.template_dropdown,
                 self.numero_sei_input,
                 self.arquivo_input,
                 ft.Row(
                     controls=[
                         ft.Button(
-                            content=ft.Text("Voltar", color=ft.Colors.BLUE_700, weight=ft.FontWeight.BOLD),
-                            style=ft.ButtonStyle(bgcolor=ft.Colors.TRANSPARENT, padding=ft.Padding.all(20)),
+                            content=ft.Text(
+                                "Voltar",
+                                color=ft.Colors.BLUE_700,
+                                weight=ft.FontWeight.BOLD,
+                            ),
+                            style=ft.ButtonStyle(
+                                bgcolor=ft.Colors.TRANSPARENT,
+                                padding=ft.Padding.all(20),
+                            ),
                             expand=True,
                             on_click=self.voltar_passo,
                         ),
@@ -150,7 +116,11 @@ class Sei_cajView:
                             content=ft.Row(
                                 controls=[
                                     ft.Icon(ft.Icons.PLAY_ARROW, color=ft.Colors.WHITE),
-                                    ft.Text("Iniciar Automação", color=ft.Colors.WHITE, weight=ft.FontWeight.BOLD),
+                                    ft.Text(
+                                        "Iniciar Automação",
+                                        color=ft.Colors.WHITE,
+                                        weight=ft.FontWeight.BOLD,
+                                    ),
                                 ],
                             ),
                             style=ft.ButtonStyle(
@@ -158,11 +128,10 @@ class Sei_cajView:
                                 padding=ft.Padding.all(20),
                                 shape=ft.RoundedRectangleBorder(radius=10),
                             ),
-                            # --- MODIFICADO: Captura o HTML correspondente ao nome selecionado ---
                             on_click=lambda _: self.controller.start_automation(
                                 self.numero_sei_input.value,
                                 self.caminho_arquivo_input.value,
-                                self.templates.get(self.template_dropdown.value, "") # <--- Busca o HTML no dicionário
+                                self.templates.get(self.template_dropdown.value, ""),
                             ),
                             expand=True,
                         ),

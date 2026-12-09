@@ -1,8 +1,8 @@
-from core import httpx, subprocess, tempfile, os, version
-from version import APP_VERSION
-from models.update_model import UpdateModel
-
+from core import httpx, os, subprocess, tempfile, version
 from core.logger import get_logger
+from models.update_model import UpdateModel
+from version import APP_VERSION
+
 logger = get_logger("App")
 
 GITHUB_VERSION_URL = (
