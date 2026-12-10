@@ -409,13 +409,25 @@ class EmailceafController:
         return report_path
 
     # --- Automação Playwright (Outlook Web: outlook.cloud.microsoft) ---
+    @staticmethod
+    def _get_new_mail_button(page):
+        return page.get_by_role(
+            "button",
+            name=re.compile(r"^(Novo(\s+e-?mail)?|New(\s+mail)?)$", re.I),
+        ).first
+
+    @staticmethod
+    def _get_send_button(page):
+        return page.get_by_role(
+            "button",
+            name=re.compile(r"^\s*(Enviar|Send)(\s*\(.*\))?\s*$", re.I),
+        ).first
+
     def _login_outlook(self, page, email: str, password: str):
         self.on_status("Acessando Outlook Web...")
         page.goto(OUTLOOK_MAIL_URL, wait_until="domcontentloaded")
 
-        new_mail_btn = page.get_by_role(
-            "button", name=re.compile(r"^Novo e-?mail$|^New mail$", re.I)
-        )
+        new_mail_btn = self._get_new_mail_button(page)
         email_input = page.locator('input[type="email"], input[name="loginfmt"]').first
         pass_input = page.locator('input[type="password"], input[name="passwd"]').first
         submit_btn = page.locator("#idSIButton9").first
@@ -607,30 +619,32 @@ class EmailceafController:
     def _send_single_email(
         self, page, emails: list[str], subject: str, body: str, attachments: list[Path]
     ):
-        new_mail_btn = page.get_by_role(
-            "button", name=re.compile(r"^Novo e-?mail$|^New mail$", re.I)
-        )
+        logger.info("Abrindo novo e-mail...")
+        new_mail_btn = self._get_new_mail_button(page)
         new_mail_btn.wait_for(state="visible", timeout=20000)
         new_mail_btn.click()
 
-        # Destinatários ("Para") — no Outlook Web o separador nativo é ';' com evento real de teclado
+        # Destinatários ("Para") — no Outlook Web ';' converte em pílula sem espaço sobrando
+        logger.info(f"Preenchendo destinatários ({len(emails)})...")
         to_input = page.get_by_label("Para", exact=True)
         to_input.wait_for(state="visible", timeout=15000)
         to_input.click()
         page.wait_for_timeout(300)
         for recipient in emails:
             page.keyboard.insert_text(recipient)
-            page.keyboard.type("; ")
+            page.keyboard.type(";")
             page.wait_for_timeout(300)
             page.keyboard.press("Enter")
             page.wait_for_timeout(400)
 
         # Assunto
+        logger.info("Preenchendo assunto...")
         subject_input = page.get_by_role("textbox", name="Assunto")
         subject_input.click()
         subject_input.fill(subject)
 
         # Corpo da mensagem (preservando quebras de linha)
+        logger.info("Preenchendo corpo da mensagem...")
         body_box = page.get_by_role("textbox", name="Corpo da mensagem")
         body_box.wait_for(state="visible", timeout=10000)
         body_box.click()
@@ -643,12 +657,14 @@ class EmailceafController:
 
         # Anexos
         if attachments:
+            logger.info(f"Anexando {len(attachments)} arquivo(s)...")
             self._attach_files_outlook(page, attachments)
 
         # Enviar com retry automático caso algum anexo ainda esteja finalizando upload
-        send_btn = page.get_by_role("button", name="Enviar", exact=True)
+        send_btn = self._get_send_button(page)
         for attempt in range(1, 13):
             send_btn.wait_for(state="visible", timeout=10000)
+            logger.info(f"Clicando em Enviar (tentativa {attempt}/12)...")
             send_btn.click()
             page.wait_for_timeout(1500)
 
@@ -759,12 +775,18 @@ class EmailceafController:
                                 f"E-mail enviado para {item.unidade} ({', '.join(item.emails)})"
                             )
                         except Exception as send_err:
+                            err_msg = str(send_err)
                             item.status = "ERRO"
-                            item.detalhes = str(send_err)
+                            item.detalhes = err_msg
                             erros += 1
                             logger.error(
-                                f"Falha ao enviar e-mail para {item.unidade}: {send_err}"
+                                f"Falha ao enviar e-mail para {item.unidade}: {err_msg}"
                             )
+                            if "has been closed" in err_msg.lower():
+                                logger.warning(
+                                    "Navegador fechado pelo usuário. Interrompendo envio restante."
+                                )
+                                break
                 finally:
                     context.close()
 
