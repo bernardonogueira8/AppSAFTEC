@@ -73,6 +73,7 @@ class EmailceafView:
         self.picker_planilha = ft.FilePicker()
         self.picker_pasta1 = ft.FilePicker()
         self.picker_pasta2 = ft.FilePicker()
+        self.clipboard = ft.Clipboard()
 
     async def pick_planilha_handler(self, e):
         try:
@@ -114,18 +115,31 @@ class EmailceafView:
         except Exception as ex:
             logger.error(f"Erro ao selecionar pasta 2: {ex}")
 
-    def _on_text_change(self, e):
-        self.controller.set_email_subject(self.subject_input.value or "")
-        self.controller.set_email_body(self.body_input.value or "")
-        self._check_ready_to_process()
-        self.page.update()
+    async def _paste_into_subject(self, e):
+        try:
+            text = await self.clipboard.get()
+            if text:
+                self.subject_input.value = text
+                self.controller.set_email_subject(text)
+                self.subject_input.update()
+        except Exception as ex:
+            logger.error(f"Erro ao colar no título: {ex}")
+
+    async def _paste_into_body(self, e):
+        try:
+            text = await self.clipboard.get()
+            if text:
+                current = self.body_input.value or ""
+                self.body_input.value = f"{current}{text}" if current else text
+                self.controller.set_email_body(self.body_input.value)
+                self.body_input.update()
+        except Exception as ex:
+            logger.error(f"Erro ao colar no corpo: {ex}")
 
     def _check_ready_to_process(self):
         has_planilha = bool(self._path_field.value)
         has_pasta1 = bool(self.pasta1_field.value)
         has_pasta2 = bool(self.pasta2_field.value)
-        has_subject = bool((self.subject_input.value or "").strip())
-        has_body = bool((self.body_input.value or "").strip())
         tipo = self.radio_tipo.value
 
         if tipo == "complementar":
@@ -136,7 +150,7 @@ class EmailceafView:
             files_ready = False
 
         self._btn_preview.disabled = not files_ready
-        self._btn_process.disabled = not (files_ready and has_subject and has_body)
+        self._btn_process.disabled = not files_ready
 
     def on_program_change(self, e):
         tipo = self.radio_tipo.value
@@ -212,9 +226,14 @@ class EmailceafView:
         self.page.update()
 
     def render(self):
-        for picker in (self.picker_planilha, self.picker_pasta1, self.picker_pasta2):
-            if picker not in self.page.services:
-                self.page.services.append(picker)
+        for service in (
+            self.picker_planilha,
+            self.picker_pasta1,
+            self.picker_pasta2,
+            self.clipboard,
+        ):
+            if service not in self.page.services:
+                self.page.services.append(service)
 
         credenciais_salvas = self.controller.load_saved_credentials(self.system_name)
         user_padrao = credenciais_salvas[0] if credenciais_salvas else ""
@@ -292,7 +311,6 @@ class EmailceafView:
             border_radius=10,
             filled=True,
             expand=True,
-            on_change=self._on_text_change,
         )
 
         self.body_input = ft.TextField(
@@ -304,7 +322,30 @@ class EmailceafView:
             border_radius=10,
             filled=True,
             expand=True,
-            on_change=self._on_text_change,
+        )
+
+        self.row_subject = ft.Row(
+            controls=[
+                self.subject_input,
+                ft.IconButton(
+                    icon=ft.Icons.CONTENT_PASTE,
+                    tooltip="Colar da área de transferência no título",
+                    on_click=self._paste_into_subject,
+                ),
+            ],
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        )
+
+        self.row_body = ft.Row(
+            controls=[
+                self.body_input,
+                ft.IconButton(
+                    icon=ft.Icons.CONTENT_PASTE,
+                    tooltip="Colar da área de transferência no corpo",
+                    on_click=self._paste_into_body,
+                ),
+            ],
+            vertical_alignment=ft.CrossAxisAlignment.START,
         )
 
         self.automation_step = ft.Column(
@@ -317,8 +358,8 @@ class EmailceafView:
                     "1. Conteúdo do e-mail (use {unidade} para inserir o nome da unidade):",
                     weight=ft.FontWeight.W_500,
                 ),
-                self.subject_input,
-                self.body_input,
+                self.row_subject,
+                self.row_body,
                 ft.Divider(height=6, color="transparent"),
                 ft.Text(
                     "2. Selecione a planilha de controle:", weight=ft.FontWeight.W_500

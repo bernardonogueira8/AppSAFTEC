@@ -613,14 +613,17 @@ class EmailceafController:
         new_mail_btn.wait_for(state="visible", timeout=20000)
         new_mail_btn.click()
 
-        # Destinatários ("Para")
+        # Destinatários ("Para") — no Outlook Web o separador nativo é ';' com evento real de teclado
         to_input = page.get_by_label("Para", exact=True)
         to_input.wait_for(state="visible", timeout=15000)
+        to_input.click()
+        page.wait_for_timeout(300)
         for recipient in emails:
-            to_input.click()
-            to_input.fill(recipient)
-            to_input.press("Enter")
+            page.keyboard.insert_text(recipient)
+            page.keyboard.type("; ")
             page.wait_for_timeout(300)
+            page.keyboard.press("Enter")
+            page.wait_for_timeout(400)
 
         # Assunto
         subject_input = page.get_by_role("textbox", name="Assunto")
