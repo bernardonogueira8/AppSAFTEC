@@ -20,6 +20,7 @@ OUTLOOK_MAIL_URL = "https://outlook.cloud.microsoft/mail/"
 COL_BI = "Nome da Unidade na planilha BI"
 COL_AVALIADA = "Nome da Unidade na Planilha Avaliada"
 COL_EMAILS = "Emails"
+COL_STATUS_ENVIO = "Status do envio"
 
 _EXCEL_EXTS = (".xlsx", ".xls")
 _REPORT_PREFIX = "relatorio_envio_email_ceaf_"
@@ -70,6 +71,38 @@ def parse_emails(raw_value) -> list[str]:
 def render_template_text(template: str, unidade: str) -> str:
     """Substitui o placeholder {unidade} de forma segura (sem quebrar com outras chaves)."""
     return (template or "").replace("{unidade}", unidade)
+
+
+def _find_column(columns: list[str], target: str) -> str | None:
+    """Localiza o nome real de uma coluna comparando sem acentos/caixa/espaços extras."""
+    target_norm = normalize_text(target)
+    for col in columns:
+        if normalize_text(col) == target_norm:
+            return col
+    return None
+
+
+def _evaluate_send_status(raw_value) -> tuple[bool, str]:
+    """
+    Avalia o valor da coluna 'Status do envio'.
+    Retorna (pode_enviar, motivo_pulo).
+    """
+    if raw_value is None or (isinstance(raw_value, float) and pd.isna(raw_value)):
+        return False, "Status do envio vazio (use 'Enviar' ou 'Não enviar')"
+
+    text = str(raw_value).strip()
+    if not text:
+        return False, "Status do envio vazio (use 'Enviar' ou 'Não enviar')"
+
+    norm = normalize_text(text)
+    if norm == "enviar":
+        return True, ""
+    if norm == "nao enviar":
+        return False, "Marcado como 'Não enviar' na planilha controle"
+    return (
+        False,
+        f"Status do envio não autorizado ('{text}' — use 'Enviar' ou 'Não enviar')",
+    )
 
 
 def _list_excel_files(directory: str) -> list[Path]:
@@ -254,6 +287,7 @@ class EmailceafController:
 
         files_unidade = _list_excel_files(pasta_unidade)
         files_bi = _list_excel_files(pasta_bi) if tipo_programacao == "regular" and pasta_bi else []
+        col_status = _find_column(list(df.columns), COL_STATUS_ENVIO)
 
         items: list[DispatchItem] = []
 
@@ -270,6 +304,22 @@ class EmailceafController:
             motivos: list[str] = []
             observacoes: list[str] = []
             anexos: list[Path] = []
+
+            if col_status is not None:
+                pode_enviar, status_motivo = _evaluate_send_status(row.get(col_status))
+                if not pode_enviar:
+                    items.append(
+                        DispatchItem(
+                            unidade=unidade_label,
+                            emails=emails,
+                            anexos=[],
+                            pronto=False,
+                            motivo=status_motivo,
+                            status="PULADO",
+                            detalhes=status_motivo,
+                        )
+                    )
+                    continue
 
             if not emails:
                 motivos.append("Sem e-mail válido na coluna Emails")

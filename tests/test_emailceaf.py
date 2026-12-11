@@ -224,3 +224,51 @@ def test_write_report_xlsx_generates_formatted_workbook_and_is_ignored_in_next_r
     )
     assert items_next[0].pronto is True
     assert items_next[0].anexos[0].name == "BRS PAULO AFONSO.xlsx"
+
+
+def test_status_do_envio_filters_enviar_and_nao_enviar(tmp_path):
+    control = tmp_path / "controle_status.xlsx"
+    pasta_unidade = tmp_path / "unidade"
+    pasta_unidade.mkdir()
+
+    df = pd.DataFrame(
+        [
+            ("10ª DIR.xlsx", "BRS PAULO AFONSO ", "a@saude.ba.gov.br", "Enviar"),
+            ("11ª DIR.xlsx", "BRS CÍCERO DANTAS ", "b@saude.ba.gov.br", "Não enviar"),
+            ("12ª DIR.xlsx", "BRS SERRINHA ", "c@saude.ba.gov.br", "  enviar  "),
+            ("13ª DIR.xlsx", "BRS JEQUIÉ ", "d@saude.ba.gov.br", None),
+            ("14ª DIR.xlsx", "BRS ITAPETINGA ", "e@saude.ba.gov.br", "Já enviado"),
+        ],
+        columns=[COL_BI, COL_AVALIADA, COL_EMAILS, "Status do Envio"],
+    )
+    df.to_excel(control, index=False)
+
+    for nome in (
+        "BRS PAULO AFONSO.xlsx",
+        "BRS CICERO DANTAS.xlsx",
+        "BRS SERRINHA.xlsx",
+        "BRS JEQUIE.xlsx",
+        "BRS ITAPETINGA.xlsx",
+    ):
+        (pasta_unidade / nome).write_bytes(b"ok")
+
+    items = EmailceafController.build_dispatch_plan(
+        control_file=str(control),
+        pasta_unidade=str(pasta_unidade),
+        tipo_programacao="complementar",
+    )
+
+    assert len(items) == 5
+    # 1) Enviar -> PRONTO
+    assert items[0].pronto is True
+    # 2) Não enviar -> PULADO
+    assert items[1].pronto is False
+    assert "Não enviar" in items[1].motivo
+    # 3) "  enviar  " -> PRONTO
+    assert items[2].pronto is True
+    # 4) Vazio -> PULADO por segurança
+    assert items[3].pronto is False
+    assert "vazio" in items[3].motivo.lower()
+    # 5) Outro texto ("Já enviado") -> PULADO por segurança
+    assert items[4].pronto is False
+    assert "Já enviado" in items[4].motivo

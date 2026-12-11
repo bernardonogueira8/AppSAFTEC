@@ -12,7 +12,7 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 ### Adicionado
 - Disparo real de e-mails no módulo **Email CEAF** (`/emailceaf`) via Playwright (Outlook Web `outlook.cloud.microsoft/mail/`) com sessão persistente para suporte a MFA.
 - Campos de **Título (Assunto)** e **Corpo do E-mail** com suporte à variável `{unidade}` na `EmailceafView`.
-- Motor de correspondência de planilhas por prefixo normalizado (tanto para Planilhas da Unidade quanto para Planilhas do BI, incluindo suporte na Regular para envio somente com planilha BI usando o nome da coluna BI em `{unidade}`), botão **Verificar arquivos (Prévia)** e geração automática de relatório Excel formatado (`relatorio_envio_email_ceaf_*.xlsx`).
+- Motor de correspondência de planilhas por prefixo normalizado (tanto para Planilhas da Unidade quanto para Planilhas do BI, incluindo suporte na Regular para envio somente com planilha BI usando o nome da coluna BI em `{unidade}`), filtro pela coluna `Status do envio` (`Enviar` / `Não enviar`), botão **Verificar arquivos (Prévia)** e geração automática de relatório Excel formatado (`relatorio_envio_email_ceaf_*.xlsx`).
 - Testes unitários do módulo Email CEAF em `tests/test_emailceaf.py`.
 
 ---
