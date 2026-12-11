@@ -49,3 +49,10 @@ def test_templates_json_asset_is_valid():
     assert templates_path.exists()
     data = json.loads(templates_path.read_text(encoding="utf-8"))
     assert isinstance(data, dict) and len(data) > 0
+
+
+def test_playwright_is_pinned_exact_version_in_pyproject():
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    assert re.search(
+        r'"playwright==\d+\.\d+\.\d+"', pyproject
+    ), "Playwright deve estar fixado com '==' no pyproject.toml para casar com ms-playwright no flet build!"

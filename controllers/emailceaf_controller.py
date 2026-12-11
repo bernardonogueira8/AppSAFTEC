@@ -10,7 +10,7 @@ from openpyxl.utils import get_column_letter
 from core import datetime, os, pd, sync_playwright
 from core.logger import get_logger
 from core.notifications import show_snack
-from core.paths import get_app_data_dir
+from core.paths import get_app_data_dir, get_firefox_executable_path
 from models.emailceaf_model import EmailceafModel
 
 logger = get_logger("EmailceafController")
@@ -789,12 +789,17 @@ class EmailceafController:
             enviados = 0
             erros = 0
 
+            launch_kwargs = {
+                "user_data_dir": str(profile_dir),
+                "headless": False,
+                "slow_mo": 300,
+            }
+            firefox_exe = get_firefox_executable_path()
+            if firefox_exe:
+                launch_kwargs["executable_path"] = firefox_exe
+
             with sync_playwright() as p:
-                context = p.firefox.launch_persistent_context(
-                    user_data_dir=str(profile_dir),
-                    headless=False,
-                    slow_mo=300,
-                )
+                context = p.firefox.launch_persistent_context(**launch_kwargs)
                 try:
                     page = context.pages[0] if context.pages else context.new_page()
                     self._login_outlook(page, credentials[0], credentials[1])

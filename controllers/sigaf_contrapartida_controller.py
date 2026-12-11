@@ -1,6 +1,7 @@
 from core import pd, sync_playwright, threading
 from core.logger import get_logger
 from core.notifications import show_error_snack, show_snack
+from core.paths import get_firefox_executable_path
 from models.sigaf_contrapartida_model import Sigaf_contrapartidaModel
 
 logger = get_logger("SigafContrapartidaController")
@@ -129,8 +130,12 @@ class SigafContrapartidaController:
         info_linha = "Preparando dados..."
         try:
             df = self._format_df(caminho_arquivo, number_cib)
+            launch_kwargs = {"headless": False, "slow_mo": 500}
+            firefox_exe = get_firefox_executable_path()
+            if firefox_exe:
+                launch_kwargs["executable_path"] = firefox_exe
             with sync_playwright() as p:
-                browser = p.firefox.launch(headless=False, slow_mo=500)
+                browser = p.firefox.launch(**launch_kwargs)
                 page = browser.new_page()
                 info_linha = self.open_browser(page, username, password, df)
                 browser.close()

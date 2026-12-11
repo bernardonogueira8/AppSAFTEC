@@ -3,7 +3,11 @@ import pytest
 from openpyxl import Workbook, load_workbook
 
 from controllers.plan_ceaf_controller import PlanCeafController, sanitize_filename
-from controllers.sei_dma_controller import SeiDmaController
+from controllers.sei_dma_controller import (
+    SeiDmaController,
+    extract_redmine_issue_id,
+    extract_sei_number_from_text,
+)
 from controllers.sigaf_contrapartida_controller import SigafContrapartidaController
 from controllers.update_controller import UpdateController
 
@@ -97,6 +101,31 @@ def test_sei_dma_formatar_para_sei():
     assert "<br/>" in html
     assert "Linha 2" in html
     assert controller.formatar_para_sei("") == ""
+
+
+def test_extract_sei_number_and_redmine_issue_id():
+    html_snippet = (
+        '<a id="anchor165686124" class="infraArvoreNo">'
+        '<span id="span165686124" class="infraArvoreNoSelecionado">'
+        "019.5165.2026.0219296-29</span></a>"
+    )
+    assert extract_sei_number_from_text(html_snippet) == "019.5165.2026.0219296-29"
+    assert (
+        extract_sei_number_from_text('link "019.5165.2026.0195608-00"')
+        == "019.5165.2026.0195608-00"
+    )
+    assert extract_sei_number_from_text("sem numero aqui") is None
+
+    assert (
+        extract_redmine_issue_id("https://redmine.saude.ba.gov.br/issues/45812")
+        == "45812"
+    )
+    assert (
+        extract_redmine_issue_id(
+            "https://redmine.saude.ba.gov.br/projects/afsesab-time-ageis/issues/new"
+        )
+        is None
+    )
 
 
 def test_update_controller_needs_update():

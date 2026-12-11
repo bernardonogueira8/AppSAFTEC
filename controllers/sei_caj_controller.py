@@ -1,7 +1,7 @@
 from core import json, pd, sync_playwright, threading
 from core.logger import get_logger
 from core.notifications import show_error_snack, show_snack
-from core.paths import get_asset_path
+from core.paths import get_asset_path, get_firefox_executable_path
 from models.sei_caj_model import Sei_cajModel
 
 logger = get_logger("SeiCajController")
@@ -96,8 +96,12 @@ class SeiCajController:
         """Executa a rotina de automação no sistema SEI (CAJ)."""
         self._show_snack(f"Iniciando automação no SEI para o usuário: {username}")
         try:
+            launch_kwargs = {"headless": False, "slow_mo": 500}
+            firefox_exe = get_firefox_executable_path()
+            if firefox_exe:
+                launch_kwargs["executable_path"] = firefox_exe
             with sync_playwright() as p:
-                browser = p.firefox.launch(headless=False, slow_mo=500)
+                browser = p.firefox.launch(**launch_kwargs)
                 page = browser.new_page()
                 self._show_snack("Navegador aberto. Acessando a página de login...")
 

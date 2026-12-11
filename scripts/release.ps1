@@ -126,7 +126,7 @@ if (-not $SkipFletBuild) {
             New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
 
             & robocopy $RepoRoot $stageDir /E /NFL /NDL /NJH /NJS /NC /NS `
-                /XD ".git" ".venv" "build" "ms-playwright" "InnoSetup" "logs" "data" "tests" "__pycache__" ".idea" ".vscode" "bin" ".flet" ".pytest_cache" ".ruff_cache" `
+                /XD ".git" ".venv" "build" "ms-playwright" "playwright_outlook_profile" "InnoSetup" "logs" "data" "tests" "__pycache__" ".idea" ".vscode" "bin" ".flet" ".pytest_cache" ".ruff_cache" `
                 /XF "*.exe" "*.log" "*.pdf" | Out-Null
             if ($LASTEXITCODE -ge 8) { throw "Falha ao preparar pasta temporaria de build (robocopy exit $LASTEXITCODE)." }
 
@@ -167,6 +167,11 @@ Write-Utf8NoBom "InnoSetup\Output\version.json" ($versionMeta + "`n")
 # 7. Compila instalador Inno Setup
 $installerExe = "InnoSetup\Output\SAFTEC_Setup_$Version.exe"
 if (-not $SkipInstaller) {
+    $firefoxCheck = Get-ChildItem -Path "ms-playwright" -Filter "firefox.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $firefoxCheck) {
+        throw "Firefox do Playwright nao encontrado em ms-playwright\. Execute 01_create-setup.bat sem -SkipPlaywright."
+    }
+
     Write-Host "[6/6] Compilando instalador com Inno Setup 6..."
     $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
     if (-not (Test-Path $iscc)) {

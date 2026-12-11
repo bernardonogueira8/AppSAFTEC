@@ -64,3 +64,22 @@ def configure_playwright_env() -> str:
     playwright_path = str(get_install_dir() / "ms-playwright")
     os.environ["PLAYWRIGHT_BROWSERS_PATH"] = playwright_path
     return playwright_path
+
+
+def get_firefox_executable_path() -> str | None:
+    """
+    Localiza o firefox.exe empacotado em ms-playwright/firefox-*/firefox/firefox.exe.
+    Garante resiliência mesmo em pequenas divergências de revisão do Playwright.
+    """
+    ms_dir = get_install_dir() / "ms-playwright"
+    if not ms_dir.is_dir():
+        return None
+    candidates = sorted(
+        ms_dir.glob("firefox-*/firefox/firefox.exe"),
+        key=lambda p: p.parent.parent.name,
+        reverse=True,
+    )
+    for exe in candidates:
+        if exe.is_file():
+            return str(exe)
+    return None

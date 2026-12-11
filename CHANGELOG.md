@@ -10,6 +10,7 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 ## [Unreleased]
 
 ### Adicionado
+- Continuação do módulo **SEI DMA** (`/sei_dma`) com captura automática do número do processo SEI na árvore (`iframe[name="ifrArvore"]`), login no **Redmine** (`redmine.saude.ba.gov.br/login`) e criação automática da tarefa em `afsesab-time-ageis/issues/new` com título, descrição, número SEI, prioridade e opção *Migração CAJ*.
 - Disparo real de e-mails no módulo **Email CEAF** (`/emailceaf`) via Playwright (Outlook Web `outlook.cloud.microsoft/mail/`) com sessão persistente para suporte a MFA.
 - Campos de **Título (Assunto)** e **Corpo do E-mail** com suporte à variável `{unidade}` na `EmailceafView`.
 - Motor de correspondência de planilhas por prefixo normalizado (tanto para Planilhas da Unidade quanto para Planilhas do BI, incluindo suporte na Regular para envio somente com planilha BI usando o nome da coluna BI em `{unidade}`), filtro pela coluna `Status do envio` (`Enviar` / `Não enviar`), botão **Verificar arquivos (Prévia)** e geração automática de relatório Excel formatado (`relatorio_envio_email_ceaf_*.xlsx`).
